@@ -1,5 +1,6 @@
 import type { Car } from './types';
 import { toCar } from './classify';
+import { getSource } from './sources';
 import { cleanStatus, type BotStatus } from './status';
 
 // The scanner saves the good cars and its status into a Google Sheet (through an Apps Script). This reads them back.
@@ -20,9 +21,9 @@ async function gviz(sheet: string, range?: string): Promise<Table | null> {
   } catch { return null; }
 }
 
-/** Cars saved in the sheet's "Cars" tab, run through the same rules as every other car (states, price, bad ads, MMR). */
+/** Cars saved in the source's sheet tab ("Cars" for Facebook, "OpenLane" for OpenLane), run through the same rules as every other car. */
 export async function sheetCars(source = 'facebook'): Promise<Car[]> {
-  const t = await gviz('Cars');
+  const t = await gviz(getSource(source).sheetTab);
   if (!t) return [];
   const names = t.cols.map((c) => c.label);
   const now = Date.now();
@@ -32,7 +33,7 @@ export async function sheetCars(source = 'facebook'): Promise<Car[]> {
     names.forEach((n, i) => { o[n] = row.c[i]?.v ?? null; });
     const car = toCar(source, {
       id: o.id, url: o.url, title: o.title, price: o.price, mileage: o.miles, year: o.year, location: o.location,
-      img: o.image, mmrBase: o.mmr, mmrNote: o.mmr_basis, description: o.description, sellerCars: o.seller_cars, firstSeen: o.found,
+      img: o.image, vin: o.vin, mmrBase: o.mmr, mmrNote: o.mmr_basis, description: o.description, sellerCars: o.seller_cars, firstSeen: o.found,
     }, now);
     if (car) out.push(car);
   }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getSource } from '@/lib/sources';
+import { getSource, SOURCES } from '@/lib/sources';
 import { store, hasDatabase } from '@/lib/db';
 import { minProfit, minPrice, cleanList } from '@/lib/classify';
 import { loadStatus } from '@/lib/status';
@@ -38,7 +38,8 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const since = Date.now() - 86_400_000;
   const all = cleanList([...fromSheet, ...stored].filter((c) => c.firstSeen > since && c.kind === 'deal').sort((a, b) => b.firstSeen - a.firstSeen), 'deal');
   const cars = tab === 'deal' ? all : [];
-  const status = sheetSt && (!dbSt || sheetSt.at >= dbSt.at) ? sheetSt : dbSt;
+  // The bot status in the sheet is the Facebook scanner's.
+  const status = source.id === 'facebook' ? (sheetSt && (!dbSt || sheetSt.at >= dbSt.at) ? sheetSt : dbSt) : dbSt;
   const dealCount = all.length;
   const skipped = (status?.skipped ?? []).filter((d) => Date.now() - d.t < 86_400_000);
   const minLabel = `${usd(minProfit())}+`;
@@ -52,7 +53,15 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           <div className="banner">No database connected — cars are kept in memory only. In Vercel, add Upstash Redis under Storage and redeploy.</div>
         )}
 
-        <BotStatusCard status={status} />
+        <nav className="tabs" aria-label="Marketplaces">
+          {SOURCES.map((s) => (
+            <Link key={s.id} href={`/?source=${s.id}&tab=deal`} className={s.id === source.id ? 'on' : ''} aria-current={s.id === source.id ? 'page' : undefined}>
+              {s.short}
+            </Link>
+          ))}
+        </nav>
+
+        {source.id === 'facebook' && <BotStatusCard status={status} />}
 
         <nav className="tabs" aria-label="Views">
           <Link href={href('deal')} className={tab === 'deal' ? 'on' : ''} aria-current={tab === 'deal' ? 'page' : undefined}>
@@ -66,8 +75,8 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
         {tab === 'deal' ? (
           <>
             <div className="hero">
-              <h1>Deals — profit {minLabel}</h1>
-              <p className="muted">Private sellers asking at least {usd(minPrice())}, priced below Manheim MMR. Ads are read in full; cars with salvage titles, structural damage or engine / transmission problems never show. Cars clear after 24 hours.</p>
+              <h1>{source.short} deals — profit {minLabel}</h1>
+              <p className="muted">{source.about} {source.sellerCheck ? `Asking at least ${usd(minPrice())}.` : ''} Cars clear after 24 hours.</p>
             </div>
             <CarsView key={`${source.id}-deal`} cars={cars} kind="deal" day="today" sourceName={source.name} otherHref={null} yesterdayHref={null} />
           </>

@@ -1,5 +1,9 @@
 import type { Car, Kind } from './types';
 import { conditionProblem } from './condition';
+import { getSource } from './sources';
+
+/** Dealer auctions (OpenLane) have no private seller to check, and their own scanner already read the condition report. */
+const auction = (source: string) => !getSource(source).sellerCheck;
 
 export const DAY_MS = 86_400_000;
 /** Cars are kept for 24 h after they were first found, then deleted. */
@@ -67,6 +71,7 @@ export const tabKinds = (tab: Kind): Kind[] =>
 export function showable(c: Car, tab: Kind = c.kind) {
   if (!looksLikeCar(c.title)) return false;
   if (tab === 'dealer') return true;
+  if (auction(c.source)) return tab === 'deal' ? c.mmr != null && c.profit != null && c.profit >= minProfit() : tab === 'individual';
   if (!individual(c.sellerCars) || c.kind === 'dealer') return false;
   if (tab === 'individual') return c.mmr != null || !!c.mmrNote;
   if (tab === 'deal') return c.mmr != null && c.profit != null && c.profit >= minProfit();
@@ -114,10 +119,13 @@ export function toCar(source: string, raw: Record<string, unknown>, now = Date.n
   if (!looksLikeCar(str(raw.title, 200)) || price == null || price < minPrice()) return null;
   const st = stateOf(str(raw.location, 120)), allow = allowedStates();
   if (allow.length && st && !allow.includes(st)) return null; // outside the client's states
-  if (conditionProblem(`${str(raw.title, 200) ?? ''} ${str(raw.description, 1600) ?? ''}`)) return null; // ad mentions a real problem
   const sellerCars = num(raw.sellerCars);
   let kind: Kind;
-  if (raw.dealer === true || raw.status === 'dealer' || (sellerCars != null && !individual(sellerCars))) kind = 'dealer';
+  if (auction(source)) { // OpenLane: its scanner already dropped frame / mechanical / accident cars
+    if (profit == null || profit < minProfit()) return null;
+    kind = 'deal';
+  } else if (conditionProblem(`${str(raw.title, 200) ?? ''} ${str(raw.description, 1600) ?? ''}`)) return null; // ad mentions a real problem
+  else if (raw.dealer === true || raw.status === 'dealer' || (sellerCars != null && !individual(sellerCars))) kind = 'dealer';
   else if (!individual(sellerCars)) return null; // seller not checked yet
   else if (profit != null && profit >= minProfit()) kind = 'deal';
   else if (mmr != null || str(raw.mmrNote, 300)) kind = 'individual';
