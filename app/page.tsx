@@ -9,10 +9,13 @@ import { BRAND, TAGLINE } from '@/lib/brand';
 import TopBar from './components/TopBar';
 import BotStatusCard from './components/BotStatus';
 import CarsView from './CarsView';
+import { FEEDBACK } from '@/lib/feedbackLabels';
+import { listFeedback, type FeedbackType } from '@/lib/feedback';
 
 export const dynamic = 'force-dynamic';
 
 type Search = Promise<{ source?: string; tab?: string }>;
+type Tab = 'deal' | 'skipped' | 'feedback';
 
 const ago = (t: number) => {
   const m = Math.max(0, Math.round((Date.now() - t) / 60000));
@@ -26,24 +29,26 @@ const usd = (n: number | null) => (n == null ? '—' : '$' + Math.round(n).toLoc
 export default async function Page({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const source = getSource(sp.source);
-  const tab: 'deal' | 'skipped' = sp.tab === 'skipped' ? 'skipped' : 'deal';
+  const tab: Tab = sp.tab === 'skipped' ? 'skipped' : sp.tab === 'feedback' ? 'feedback' : 'deal';
   await store.prune(source.id).catch(() => 0); // cars older than 24 h are deleted
   // Cars come from the Google Sheet the scanner writes to (and from the database, if the old scanner still posts there).
-  const [stored, fromSheet, sheetSt, dbSt] = await Promise.all([
+  const [stored, fromSheet, sheetSt, dbSt, feedback] = await Promise.all([
     store.list(source.id, 'deal', 'today').catch(() => []),
     sheetCars(source.id),
     sheetStatus(),
     loadStatus(source.id),
+    listFeedback(source.id).catch(() => []),
   ]);
+  const fbMap: Record<string, FeedbackType> = Object.fromEntries(feedback.map((f) => [f.id, f.type]));
   const since = Date.now() - 86_400_000;
   const all = cleanList([...fromSheet, ...stored].filter((c) => c.firstSeen > since && c.kind === 'deal').sort((a, b) => b.firstSeen - a.firstSeen), 'deal');
-  const cars = tab === 'deal' ? all : [];
+  const cars = all;
   // The bot status in the sheet is the Facebook scanner's.
   const status = source.id === 'facebook' ? (sheetSt && (!dbSt || sheetSt.at >= dbSt.at) ? sheetSt : dbSt) : dbSt;
   const dealCount = all.length;
   const skipped = (status?.skipped ?? []).filter((d) => Date.now() - d.t < 86_400_000);
   const minLabel = `${usd(minProfit())}+`;
-  const href = (t: 'deal' | 'skipped') => `/?source=${source.id}&tab=${t}`;
+  const href = (t: Tab) => `/?source=${source.id}&tab=${t}`;
 
   return (
     <>
@@ -67,18 +72,51 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           <Link href={href('deal')} className={tab === 'deal' ? 'on' : ''} aria-current={tab === 'deal' ? 'page' : undefined}>
             Deals <span className="count">{dealCount}</span>
           </Link>
-          <Link href={href('skipped')} className={tab === 'skipped' ? 'on' : ''} aria-current={tab === 'skipped' ? 'page' : undefined}>
-            Skipped dealers <span className="count">{skipped.length}</span>
+          {source.id === 'facebook' && (
+            <Link href={href('skipped')} className={tab === 'skipped' ? 'on' : ''} aria-current={tab === 'skipped' ? 'page' : undefined}>
+              Skipped dealers <span className="count">{skipped.length}</span>
+            </Link>
+          )}
+          <Link href={href('feedback')} className={tab === 'feedback' ? 'on' : ''} aria-current={tab === 'feedback' ? 'page' : undefined}>
+            Your feedback <span className="count">{feedback.length}</span>
           </Link>
         </nav>
 
         {tab === 'deal' ? (
           <>
             <div className="hero">
-              <h1>{source.short} deals — profit {minLabel}</h1>
-              <p className="muted">{source.about} {source.sellerCheck ? `Asking at least ${usd(minPrice())}.` : ''} Cars clear after 24 hours.</p>
+              <h1>{source.short} deals · profit {minLabel}</h1>
+              <p className="muted">{source.about} {source.sellerCheck ? `Asking at least ${usd(minPrice())}.` : ''} Cars clear after 24 hours. Use the buttons under each car to tell the bot when a car is right or wrong.</p>
             </div>
-            <CarsView key={`${source.id}-deal`} cars={cars} kind="deal" day="today" sourceName={source.name} otherHref={null} yesterdayHref={null} />
+            <CarsView key={`${source.id}-deal`} cars={cars} sourceName={source.name} initialFeedback={fbMap} auction={!source.sellerCheck} />
+          </>
+        ) : tab === 'feedback' ? (
+          <>
+            <div className="hero">
+              <h1>Your feedback</h1>
+              <p className="muted">Every button you clicked under a car, kept for good. The bot reads this list: sellers marked Dealer or Bad seller are skipped from now on, and a Manheim match marked Wrong MMR is not used again for that car.</p>
+            </div>
+            {!feedback.length ? (
+              <div className="empty"><h3>No feedback yet</h3><p className="muted">Click Good, Wrong MMR, Dealer or Bad seller under a car on the Deals tab.</p></div>
+            ) : (
+              <div className="dtable">
+                <table>
+                  <thead><tr><th>Marked</th><th>Car</th><th className="num">Asking</th><th className="num">Bot MMR</th><th className="num">Real MMR</th><th>When</th></tr></thead>
+                  <tbody>
+                    {feedback.map((f) => (
+                      <tr key={f.id}>
+                        <td><span className={`chip ${f.type === 'good' ? 'good' : 'bad'}`}>{FEEDBACK[f.type].label}</span></td>
+                        <td>{f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.title || 'Car'}</a> : (f.title || 'Car')}{f.location ? <div className="muted">{f.location}</div> : null}</td>
+                        <td className="num">{usd(f.price)}</td>
+                        <td className="num">{usd(f.mmr)}</td>
+                        <td className="num">{f.correctMmr ? usd(f.correctMmr) : '—'}</td>
+                        <td className="muted">{ago(f.t)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         ) : (
           <>

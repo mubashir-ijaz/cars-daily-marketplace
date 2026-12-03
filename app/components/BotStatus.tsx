@@ -36,6 +36,8 @@ export default function BotStatusCard({ status }: { status: BotStatus | null }) 
         )}
       </div>
       {status && (
+        <details className="bot-more">
+        <summary>Details: filters and locations</summary>
         <div className="bot-grid">
           <div>
             <div className="gh">Filters running</div>
@@ -69,6 +71,7 @@ export default function BotStatusCard({ status }: { status: BotStatus | null }) 
             )}
           </div>
         </div>
+        </details>
       )}
     </section>
   );
