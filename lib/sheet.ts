@@ -34,7 +34,8 @@ export async function sheetCars(source = 'facebook'): Promise<Car[]> {
     const o: Record<string, unknown> = {};
     names.forEach((n, i) => { o[n] = row.c[i]?.v ?? null; });
     const car = toCar(source, {
-      id: o.id, url: o.url, title: o.title, price: o.price, mileage: o.miles, year: o.year, location: o.location,
+      // "2017 2017 Chevrolet…" (year written twice by older Backlots scanners) -> "2017 Chevrolet…"
+      id: o.id, url: o.url, title: typeof o.title === 'string' ? o.title.replace(/^\s*(\d{4})\s+\1\b/, '$1') : o.title, price: o.price, mileage: o.miles, year: o.year, location: o.location,
       img: o.image, vin: o.vin, mmrBase: o.mmr, mmrNote: o.mmr_basis, description: o.description, sellerCars: o.seller_cars, firstSeen: o.found,
     }, now);
     if (car) out.push(car);
