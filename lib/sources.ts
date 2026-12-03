@@ -10,7 +10,7 @@ export const SOURCES: Source[] = [
   { id: 'facebook', name: 'Facebook Marketplace', short: 'Facebook', sheetTab: 'Cars', sellerCheck: true,
     about: 'Private sellers, priced below Manheim MMR. Ads are read in full; cars with salvage titles, structural damage or engine / transmission problems never show.' },
   { id: 'openlane', name: 'OpenLane (BacklotCars)', short: 'OpenLane', sheetTab: 'OpenLane', sellerCheck: false,
-    about: 'Dealer auction cars near ZIP 75244, $10,000 and up, that passed the Manheim, Carfax / AutoCheck and condition-report checks (Mike’s scan, twice a day).' },
+    about: 'Dealer auction cars from sellers in TX, OK, AR and LA (Mike’s area, ZIP 75244), $10,000 and up, with $1,000+ profit under Manheim MMR that passed the condition-report checks. Shipping not included (Mike’s scan, twice a day).' },
 ];
 
 export const getSource = (id: string | undefined | null) =>

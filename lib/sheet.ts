@@ -26,6 +26,8 @@ export async function sheetCars(source = 'facebook'): Promise<Car[]> {
   const t = await gviz(getSource(source).sheetTab);
   if (!t) return [];
   const names = t.cols.map((c) => c.label);
+  // A missing tab makes Google return the first tab (Facebook's "Cars"). OpenLane rows always have a vin column; Facebook's don't.
+  if (source !== 'facebook' && !names.includes('vin')) return [];
   const now = Date.now();
   const out: Car[] = [];
   for (const row of t.rows) {
