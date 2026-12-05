@@ -15,7 +15,7 @@ import { listFeedback, type FeedbackType } from '@/lib/feedback';
 export const dynamic = 'force-dynamic';
 
 type Search = Promise<{ source?: string; tab?: string }>;
-type Tab = 'deal' | 'skipped' | 'feedback';
+type Tab = 'deal' | 'checked' | 'skipped' | 'feedback';
 
 const ago = (t: number) => {
   const m = Math.max(0, Math.round((Date.now() - t) / 60000));
@@ -29,7 +29,7 @@ const usd = (n: number | null) => (n == null ? '—' : '$' + Math.round(n).toLoc
 export default async function Page({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const source = getSource(sp.source);
-  const tab: Tab = sp.tab === 'skipped' ? 'skipped' : sp.tab === 'feedback' ? 'feedback' : 'deal';
+  const tab: Tab = sp.tab === 'checked' ? 'checked' : sp.tab === 'skipped' ? 'skipped' : sp.tab === 'feedback' ? 'feedback' : 'deal';
   await store.prune(source.id).catch(() => 0); // cars older than 24 h are deleted
   // Cars come from the Google Sheet the scanner writes to (and from the database, if the old scanner still posts there).
   const [stored, fromSheet, sheetSt, dbSt, feedback] = await Promise.all([
@@ -47,6 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const status = source.id === 'facebook' ? (sheetSt && (!dbSt || sheetSt.at >= dbSt.at) ? sheetSt : dbSt) : dbSt;
   const dealCount = all.length;
   const skipped = (status?.skipped ?? []).filter((d) => Date.now() - d.t < 86_400_000);
+  const noProfit = (status?.noProfit ?? []).filter((d) => Date.now() - d.t < 86_400_000);
   const minLabel = `${usd(minProfit())}+`;
   const href = (t: Tab) => `/?source=${source.id}&tab=${t}`;
 
@@ -73,6 +74,11 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
             Deals <span className="count">{dealCount}</span>
           </Link>
           {source.id === 'facebook' && (
+            <Link href={href('checked')} className={tab === 'checked' ? 'on' : ''} aria-current={tab === 'checked' ? 'page' : undefined}>
+              Checked but not profit <span className="count">{noProfit.length}</span>
+            </Link>
+          )}
+          {source.id === 'facebook' && (
             <Link href={href('skipped')} className={tab === 'skipped' ? 'on' : ''} aria-current={tab === 'skipped' ? 'page' : undefined}>
               Skipped dealers <span className="count">{skipped.length}</span>
             </Link>
@@ -89,6 +95,34 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
               <p className="muted">{source.about} {source.sellerCheck ? `Asking at least ${usd(minPrice())}.` : ''} Cars clear after 24 hours. Use the buttons under each car to tell the bot when a car is right or wrong.</p>
             </div>
             <CarsView key={`${source.id}-deal`} cars={cars} sourceName={source.name} initialFeedback={fbMap} auction={!source.sellerCheck} />
+          </>
+        ) : tab === 'checked' ? (
+          <>
+            <div className="hero">
+              <h1>Checked but not profit</h1>
+              <p className="muted">Cars the bot opened and priced with Manheim, but MMR minus the asking price was under your {minLabel} profit. Last 24 hours, newest first.</p>
+            </div>
+            {!noProfit.length ? (
+              <div className="empty"><h3>No checked cars yet</h3><p className="muted">They appear here as the bot opens and prices cars.</p></div>
+            ) : (
+              <div className="dtable">
+                <table>
+                  <thead><tr><th>Car</th><th className="num">Asking</th><th className="num">MMR</th><th className="num">Profit</th><th className="num">Miles</th><th>Checked</th></tr></thead>
+                  <tbody>
+                    {noProfit.map((d) => (
+                      <tr key={d.url + d.t}>
+                        <td>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer">{d.title || 'Car'}</a> : (d.title || 'Car')}<div className="muted">{[d.location, d.src].filter(Boolean).join(' · ')}</div></td>
+                        <td className="num">{usd(d.price)}</td>
+                        <td className="num">{usd(d.mmr)}</td>
+                        <td className="num">{d.profit != null && d.profit < 0 ? "−" + usd(-d.profit) : usd(d.profit)}</td>
+                        <td className="num">{d.miles == null ? '—' : d.miles.toLocaleString('en-US')}</td>
+                        <td className="muted">{ago(d.t)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         ) : tab === 'feedback' ? (
           <>

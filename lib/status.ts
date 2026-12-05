@@ -12,6 +12,8 @@ export type BotStatus = {
   filters: [string, string][];
   today: { checked: number; good: number; skipped: number; reasons: [string, number][] };
   skipped: { t: number; title: string; price: number | null; location: string; url: string; why: string }[];
+  /** Cars the bot opened and priced, but the profit was below the minimum (last 24 h). */
+  noProfit: { t: number; title: string; price: number | null; location: string; url: string; mmr: number | null; profit: number | null; miles: number | null; src: string; why: string }[];
 };
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -35,6 +37,7 @@ export async function loadStatus(source: string): Promise<BotStatus | null> {
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const int = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
 const arr = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
 
 /** Cleans whatever the scanner sent (size limits, types) into a BotStatus. */
@@ -59,6 +62,11 @@ export function cleanStatus(raw: unknown): BotStatus {
       const o = d as Record<string, unknown>;
       const u = str(o.url, 500);
       return { t: int(o.t), title: str(o.title, 160), price: typeof o.price === 'number' ? o.price : null, location: str(o.location, 100), url: /^https:\/\//.test(u) ? u : '', why: str(o.why, 160) };
+    }),
+    noProfit: arr(r.noProfit, 100).map((d) => {
+      const o = d as Record<string, unknown>;
+      const u = str(o.url, 500);
+      return { t: int(o.t), title: str(o.title, 160), price: num(o.price), location: str(o.location, 100), url: /^https:\/\//.test(u) ? u : '', mmr: num(o.mmr), profit: num(o.profit), miles: num(o.miles), src: str(o.src, 80), why: str(o.why, 160) };
     }),
   };
 }
