@@ -14,7 +14,12 @@ export type BotStatus = {
   skipped: { t: number; title: string; price: number | null; location: string; url: string; why: string }[];
   /** Cars the bot opened and priced, but the profit was below the minimum (last 24 h). */
   noProfit: { t: number; title: string; price: number | null; location: string; url: string; mmr: number | null; profit: number | null; miles: number | null; src: string; why: string }[];
+  /** One row per city scanned (last 24 h, newest first) with every car checked there. */
+  cities: CityRow[];
 };
+
+export type CityCar = { id: string; title: string; price: number | null; mmr: number | null; profit: number | null; status: string; reason: string; location: string };
+export type CityRow = { t: number; name: string; url: string; ok: boolean; why: string; cards: number; fresh: number; old: number; cars: CityCar[] };
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -62,6 +67,18 @@ export function cleanStatus(raw: unknown): BotStatus {
       const o = d as Record<string, unknown>;
       const u = str(o.url, 500);
       return { t: int(o.t), title: str(o.title, 160), price: typeof o.price === 'number' ? o.price : null, location: str(o.location, 100), url: /^https:\/\//.test(u) ? u : '', why: str(o.why, 160) };
+    }),
+    cities: arr(r.cities, 60).map((x) => {
+      const o = (x ?? {}) as Record<string, unknown>;
+      const u = str(o.url, 600);
+      return {
+        t: int(o.t), name: str(o.name, 80), url: /^https:\/\/(www\.)?facebook\.com\//.test(u) ? u : '', ok: o.ok === true, why: str(o.why, 200),
+        cards: int(o.cards), fresh: int(o.fresh), old: int(o.old),
+        cars: arr(o.cars, 80).map((c) => {
+          const a = Array.isArray(c) ? c : [];
+          return { id: str(a[0], 30).replace(/\D/g, ''), title: str(a[1], 100), price: num(a[2]), mmr: num(a[3]), profit: num(a[4]), status: str(a[5], 20), reason: str(a[6], 100), location: str(a[7], 60) };
+        }),
+      };
     }),
     noProfit: arr(r.noProfit, 100).map((d) => {
       const o = d as Record<string, unknown>;
