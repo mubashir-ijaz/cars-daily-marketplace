@@ -13,13 +13,15 @@ export type BotStatus = {
   today: { checked: number; good: number; skipped: number; reasons: [string, number][] };
   skipped: { t: number; title: string; price: number | null; location: string; url: string; why: string }[];
   /** Cars the bot opened and priced, but the profit was below the minimum (last 24 h). */
-  noProfit: { t: number; title: string; price: number | null; location: string; url: string; mmr: number | null; profit: number | null; miles: number | null; src: string; why: string }[];
+  noProfit: { t: number; title: string; price: number | null; location: string; url: string; mmr: number | null; profit: number | null; miles: number | null; src: string; why: string; city: string }[];
   /** One row per city scanned (last 24 h, newest first) with every car checked there. */
   cities: CityRow[];
 };
 
 export type CityCar = { id: string; title: string; price: number | null; mmr: number | null; profit: number | null; status: string; reason: string; location: string };
-export type CityRow = { t: number; name: string; url: string; ok: boolean; why: string; cards: number; fresh: number; old: number; cars: CityCar[] };
+/** cards = ads on the page, fresh = not seen before, opened = ads opened, recent = opened and inside the age limit (5 h),
+ *  indiv = private sellers' cars checked, limited = left for the next scan, maxAge = minutes since the oldest ad checked was posted. */
+export type CityRow = { t: number; name: string; url: string; ok: boolean; why: string; cards: number; fresh: number; old: number; opened: number; recent: number; indiv: number; limited: number; maxAge: number; cars: CityCar[] };
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -73,17 +75,17 @@ export function cleanStatus(raw: unknown): BotStatus {
       const u = str(o.url, 600);
       return {
         t: int(o.t), name: str(o.name, 80), url: /^https:\/\/(www\.)?facebook\.com\//.test(u) ? u : '', ok: o.ok === true, why: str(o.why, 200),
-        cards: int(o.cards), fresh: int(o.fresh), old: int(o.old),
+        cards: int(o.cards), fresh: int(o.fresh), old: int(o.old), opened: int(o.opened), recent: int(o.recent), indiv: int(o.indiv), limited: int(o.limited), maxAge: int(o.maxAge),
         cars: arr(o.cars, 80).map((c) => {
           const a = Array.isArray(c) ? c : [];
           return { id: str(a[0], 30).replace(/\D/g, ''), title: str(a[1], 100), price: num(a[2]), mmr: num(a[3]), profit: num(a[4]), status: str(a[5], 20), reason: str(a[6], 100), location: str(a[7], 60) };
         }),
       };
     }),
-    noProfit: arr(r.noProfit, 100).map((d) => {
+    noProfit: arr(r.noProfit, 150).map((d) => {
       const o = d as Record<string, unknown>;
       const u = str(o.url, 500);
-      return { t: int(o.t), title: str(o.title, 160), price: num(o.price), location: str(o.location, 100), url: /^https:\/\//.test(u) ? u : '', mmr: num(o.mmr), profit: num(o.profit), miles: num(o.miles), src: str(o.src, 80), why: str(o.why, 160) };
+      return { t: int(o.t), title: str(o.title, 160), price: num(o.price), location: str(o.location, 100), url: /^https:\/\//.test(u) ? u : '', mmr: num(o.mmr), profit: num(o.profit), miles: num(o.miles), src: str(o.src, 80), why: str(o.why, 160), city: str(o.city, 60) };
     }),
   };
 }
