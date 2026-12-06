@@ -29,7 +29,7 @@ const ago = (t: number) => {
 const usd = (n: number | null) => (n == null ? '—' : '$' + Math.round(n).toLocaleString('en-US'));
 const age = (m: number) => (!m ? '—' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`);
 // skipped before the ad was opened (state, price, age) or a dealer: not a private seller's car the bot checked
-const NOT_INDIV = /dealer|other car ads|bad seller|not one of your states|price under|price over|listed more than|could not read|could not open/i;
+const NOT_INDIV = /dealer|other car ads|bad seller|not one of your states|price under|price over|listed more than|could not read|could not open|could not be verified|seller not checked|profile could not/i;
 
 export default async function Page({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
