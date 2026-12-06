@@ -136,7 +136,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
                 {!city.ok && <p className="muted">Not scanned: {city.why}</p>}
               </div>
               {!indiv(city).length ? (
-                <div className="empty"><h3>No private-seller cars checked in this city</h3><p className="muted">The new ads here were from dealers, outside your states, under your minimum price, or older than your age limit.</p></div>
+                <div className="empty"><h3>No private-seller cars checked in this city</h3><p className="muted">The new ads here were from dealers, under your minimum price, or older than your age limit.</p></div>
               ) : (
                 <div className="dtable">
                   <table>
@@ -160,7 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
             <>
               <div className="hero">
                 <h1>Cities</h1>
-                <p className="muted">Every city the bot scanned in the last 24 hours, newest first. Ads on page = every ad Facebook showed (newest first); the bot opens each new one posted within your age limit. Click a city to see the private sellers' cars it checked, with asking price, Manheim MMR and profit or loss. Dealers and out-of-state cars are left out (the bot keeps the dealers' profiles and skips them next time).</p>
+                <p className="muted">Every city the bot scanned in the last 24 hours, newest first. Ads on page = every ad Facebook showed (newest first); the bot opens each new one posted within your age limit. Click a city to see the private sellers' cars it checked, with asking price, Manheim MMR and profit or loss. Every car in the search is checked, from any state. Dealers are left out (the bot keeps the dealers' profiles and skips them next time).</p>
               </div>
               {!cities.length ? (
                 <div className="empty"><h3>No cities yet</h3><p className="muted">They appear here as the bot scans.</p></div>
