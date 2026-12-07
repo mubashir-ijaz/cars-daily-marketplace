@@ -56,7 +56,11 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const cities = (status?.cities ?? []).filter((x) => x.t > since);
   const city = cities.find((x) => String(x.t) === sp.city) ?? null;
   // dealers are only remembered by the bot, never shown: the city lists show private sellers' ads only
-  const indiv = (x: CityRow) => x.cars.filter((c) => c.status === 'Profit' || !NOT_INDIV.test(c.reason));
+  // a city's checked cars: its own list (older status format) or the checked cars scanned in that city
+  const indiv = (x: CityRow) => x.cars.length ? x.cars.filter((c) => c.status === 'Profit' || !NOT_INDIV.test(c.reason))
+    : noProfit.filter((d) => d.city === x.name).map((d) => ({ id: (/item\/(\d+)/.exec(d.url) || [])[1] ?? '', title: d.title, price: d.price, mmr: d.mmr, profit: d.profit, status: d.mmr != null && /profit below/i.test(d.why) ? 'No profit' : 'Checked', reason: d.why, location: d.location }));
+  const nProfit = (x: CityRow) => (x.nProfit >= 0 ? x.nProfit : indiv(x).filter((c) => c.status === 'Profit').length);
+  const nMmr = (x: CityRow) => (x.nMmr >= 0 ? x.nMmr : indiv(x).filter((c) => c.mmr != null).length);
   const nIndiv = (x: CityRow) => Math.max(x.indiv, indiv(x).length);
   const money = (n: number | null) => (n != null && n < 0 ? '−' + usd(-n) : usd(n));
   const minLabel = `${usd(minProfit())}+`;
@@ -176,8 +180,8 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
                           <td className="num">{x.fresh}</td>
                           <td className="num">{x.opened}{x.limited ? <div className="muted">+{x.limited} next scan</div> : null}</td>
                           <td className="num">{nIndiv(x)}</td>
-                          <td className="num">{indiv(x).filter((c) => c.mmr != null).length}</td>
-                          <td className="num">{indiv(x).filter((c) => c.status === 'Profit').length}</td>
+                          <td className="num">{nMmr(x)}</td>
+                          <td className="num">{nProfit(x)}</td>
                           <td className="num">{age(x.maxAge)}</td>
                           <td>{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer">Open</a> : '—'}</td>
                           <td className="muted">{ago(x.t)}</td>
